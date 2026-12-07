@@ -1,3 +1,10 @@
+#!/usr/bin/env bash
+set -uo pipefail
+readonly POSTPROCESS="/home/michel/Projects/Kdevelop/util/postprocess.awk"
+readonly ANSI_ESCAPE=$'\033'
+readonly ANSI_BRIGHT_RED="${ANSI_ESCAPE}[1;91m"
+readonly ANSI_YELLOW="${ANSI_ESCAPE}[1;93m"
+readonly ANSI_RESET="${ANSI_ESCAPE}[0m"
 
 #
 # Build with CMake generated makefile.
@@ -13,27 +20,47 @@
 # cmake and make suffices and this script lets you issue a customized
 # build from the command line.
 #
-# See also:  compile-alias
 #
 
+# Locate this script's directory (project root) and its sibling build directory.
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+prj_dir_name=$(basename "$script_dir")
+prj_build_dir="${script_dir}/../build/${prj_dir_name}"
 
-prj_dir_name=$(basename $(pwd))
-
-build_in_other_dir()
-{
-  cd "../build/$prj_dir_name"
-  VERBOSE=1 ninja -v -j 2  $@
-  ls -lrth --full-time --color=always
-  cd -
+bells() {
+  local repeats=$1 interval=$2
+  for ((i = 0; i < repeats; i++)); do
+    printf '\a' > /dev/tty
+    sleep "$interval"
+  done
 }
 
-mkdir -p ../build/$prj_dir_name/logs/
-BUILDLOG="../build/$prj_dir_name/logs/build-$(timestamp).log"
-build_in_other_dir $@ 2>&1
+build_in_other_dir()
+(
+  cd "$prj_build_dir" || return 1
+  echo "Compiling in $(pwd -P) ......"
+  local compile_log ninja_status
+  compile_log=$(mktemp "$HOME/tmp/${prj_dir_name}_compile.XXXXXX") || return 1
 
-#| tee $BUILDLOG
-#less -R $BUILDLOG
-#ls -lrth ../build/$prj_dir_name/logs/build*.log | tail -3
+  VERBOSE=1 ninja -v -j1 -k1 "$@" >"$compile_log" 2>&1
+  ninja_status=$?
+  "$POSTPROCESS" "$compile_log"
+  if (( ninja_status == 0 )); then
+    date
+    ls -lrth --full-time --color=always
+    printf '\n%s\n' "${ANSI_YELLOW}Compilation succeeded${ANSI_RESET}"
+    bells 1 0.0
+  else
+    printf '\n%s\n' "${ANSI_BRIGHT_RED}Compilation failed${ANSI_RESET}"
+    # long nasty bells
+    bells 8 0.03 ; bells 11 0.05; bells 6 0.1; bells 3 0.2
+  fi
+  rm -f -- "$compile_log"
+  # echo -n "Back in " ; cd -
+  return "$ninja_status"
+)
+
+build_in_other_dir "$@" 2>&1
 
 
 

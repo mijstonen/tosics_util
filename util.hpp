@@ -7,11 +7,8 @@
 // the BUILD_ALL macro. There is and should be no further use of it.The value does not matter,
 // as long it changes, increase it by one each time you request a complete rebuild makes sense.
 
-//#include "stdinc.hpp"
-
 #ifndef UTILS_HPP_
 #define UTILS_HPP_ 1
-
 
 #include "extra_type_traits.hpp"
 
@@ -221,8 +218,32 @@ Items_in(std::initializer_list<T>& _t_list)
 
 //}@ MT20180226 new code
 
+#if 0
 
+  # ifdef NDEBUG
+    # pragma message("NDEBUG = " STRINGIZE(NDEBUG))   // e.g. "NDEBUG = 1"
+  # else
+    # pragma message("NDEBUG is NOT defined")
+  # endif
 
+  # ifdef DEBUG
+    # pragma message("DEBUG = " STRINGIZE(DEBUG))
+  # else
+    # pragma message("DEBUG is NOT defined")
+  # endif
+
+  # ifdef ASSERT
+    # pragma message("ASSERT = " STRINGIZE(ASSERT))
+  # else
+    # pragma message("ASSERT is NOT defined")
+  # endif
+
+  # ifdef assert
+    # pragma message("assert = " STRINGIZE(assert))
+  # else
+    # pragma message("assert is NOT defined")
+  # endif
+#endif
 
 //:DROP_OUTPUT
 /**
@@ -347,8 +368,11 @@ namespace tosics::util {
 extern const void* SCX_MAP_FAILED;
 //} SCX
 
+// Forward declere to allow use before definition.
+void Info_ProgramArguments();
+
 using int128_t  = signed   __int128;
-using uint128_t = unsigned __int128;
+using uint128_t = unsigned __int128;  // as in extra_type_traits.hpp: ± 70
 
 // MT20170417, Some forward declarations/definitions, see statereport.hpp
 //  defined state_t and stateLiteralArg_t are new and might not be used everywhere, using long and int should work well
@@ -592,7 +616,13 @@ enum eBreakCategory : int
 
 extern std::vector<std::string> ProgramArguments; // Needed in ThrowBreak()
 
-
+    inline bool
+ProgramArgumentsAreIniitialized()
+{
+    return !(   ProgramArguments.empty()
+            ||  ProgramArguments[0].empty()
+            );
+};
 
 //@{ to be moved to separate unit
 //:ThrowBreak:// Use it i.s.o. naked throw and put breakpoints in it and see full backtrace in debugger
@@ -600,35 +630,48 @@ extern std::vector<std::string> ProgramArguments; // Needed in ThrowBreak()
     /* [[ noreturn ]] */ void
 ThrowBreak(const EXCEPTION_T& _exception, eBreakCategory _break_category = eBC_default)
 {
-    const std::set<eBreakCategory> NoBacktraceCategory{ eBC_handled };
-
-    if (NoBacktraceCategory.find(_break_category) == NoBacktraceCategory.end()) {
+        const std::set<eBreakCategory>
+    NoBacktraceCategory{ eBC_handled }
+    ;
+        bool
+    in_handled_exception_category(NoBacktraceCategory.find(_break_category) == NoBacktraceCategory.end())
+    ;
+    if (in_handled_exception_category) {
 
         // display enummeration name
         char const *break_category_name="eBC_?????";
-#define throwBreak_EBC(_NAME) case _NAME: break_category_name= __STRING(_NAME); break
         switch (_break_category) {
-            throwBreak_EBC(eBC_default);                 //
-            throwBreak_EBC(eBC_signal);                  // put a breakpoint
-            throwBreak_EBC(eBC_io);                      // on one of
-            throwBreak_EBC(eBC_ui);                      // these throwBreak... lines
-            throwBreak_EBC(eBC_service);                 //
-            throwBreak_EBC(eBC_aync);                    //
-            throwBreak_EBC(eBC_assertion_failed);        //
-            throwBreak_EBC(eBC_handled);                 //
-            throwBreak_EBC(eBC_fatal);                   //
+# define    case_category_to_name(_NAME) \
+            case _NAME: \
+                break_category_name= __STRING(_NAME); \
+                break;
+            case_category_to_name(eBC_default)                 // put breakpoint(s) here
+            case_category_to_name(eBC_io)                      //
+            case_category_to_name(eBC_ui)                      //
+            case_category_to_name(eBC_signal)                  //
+            case_category_to_name(eBC_service)                 //
+            case_category_to_name(eBC_aync)                    //
+            case_category_to_name(eBC_assertion_failed)        //
+            case_category_to_name(eBC_handled)                 //
+            case_category_to_name(eBC_fatal)                   //
+# undef     case_category_to_name
         } //switch
-#undef throwBreak_EBC
 
+        std::cerr<< std::endl<< HRED;
+        if ( ProgramArgumentsAreIniitialized() ) {
+           Info_ProgramArguments();
+        }
+     // else prohibit segmentation fault by not printing uninitialized ProgramArguments.
 
-
-
-        std::cerr<< std::endl<< HRED
-            << "executable:"<<ProgramArguments[0]<<" at: "<<__FILE__<<':'<<__LINE__<<": "<<__PRETTY_FUNCTION__
+        std::cerr
+            << std::endl<<" at: "<<__FILE__<<':'<<__LINE__<<": "<<__PRETTY_FUNCTION__
             << " break_category_name: "<< break_category_name<< NOCOLOR
             << std::endl
         ;
-        std::cerr<< HRED<< TOSICS_UTIL_STACKTRACE<< NOCOLOR<<std::endl;
+        std::cerr<< HRED
+                 << TOSICS_UTIL_STACKTRACE
+                 << NOCOLOR
+                 <<std::endl;
     } // find(_break_category)
     throw _exception;
 }
@@ -1019,11 +1062,14 @@ RAII_Counter
 //:Mask    return value that can act as mask for _bits bits
 // example: Mask(8)==255
     inline uint64_t
-Mask(uint8_t _bits)
+Mask( uint8_t _bits )
 {
-    // for _bits>64 the result is Mask(64)
-    return ( 1ull << static_cast<uint64_t>(_bits) ) - 1ull;
-}
+    // _bits input MUST be <= to avoid Undefined Behavior, the caller must ensure that.
+    ASSERT( _bits<= 63 );
+    [[assume( _bits<= 63 )]];
+
+    return ( ( 1ull<< static_cast<uint64_t>(_bits) )- 1ull );
+} // Mask
 
 #if 1
 //:Bits2str   of given value it writes #_bits to charBfr_ as '0'/'1' stream

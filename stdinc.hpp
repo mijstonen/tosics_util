@@ -66,6 +66,7 @@
 #include <limits>
 #include <type_traits>
 #include <typeinfo>
+#include <bit>
 #include <initializer_list>
 #include <locale>
 #include <string>
@@ -77,6 +78,7 @@
 #include <stdexcept>
 #include <ranges>
 #include <concepts>
+
 
 // C++ containers
 #include <algorithm>
@@ -99,6 +101,7 @@
 #include <sstream>
 #include <fstream>
 #include <iomanip>
+#include <print>
 
 // C++ stl
 #include <memory>
@@ -110,6 +113,7 @@
 #include <deque>
 #include <list>
 #include <forward_list>
+#include <functional>
 
 //C++11 threading
 #include <utility>
@@ -139,13 +143,13 @@
 #include <boost/core/demangle.hpp>
 
 #if 0 // get missing pieces from boost
-#include <boost/circular_buffer.hpp>
-#include <boost/lexical_cast.hpp>
-#include <boost/any.hpp>
+#  include <boost/circular_buffer.hpp>
+#  include <boost/lexical_cast.hpp>
+#  include <boost/any.hpp>
 #endif
 
 #if 0 // also include all the goodies of chai
-#include <chaiscript/chaiscript.hpp>
+#  include <chaiscript/chaiscript.hpp>
 #endif
 
 #if 1 // bare OpenMP ( requires -fopenmp )

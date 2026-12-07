@@ -1,9 +1,4 @@
-#include "util.hpp"
-#include "info.hpp"
-#include "preserve.hpp"
-#include "error.hpp"
-#include "statereport.hpp"
-
+#include "tosics_util.hpp"
 
 namespace tu=tosics::util;
 
@@ -11,18 +6,17 @@ void preserve_demo_0()
 {
   INFO("\npreserve_demo 0 for debugging");
   int i=5, j=20,k=21,l=22;
+  INFO("before:", VARVALS(i,j,k,l));
   { PRESERVE_IN(instance, i,j,k,l);  // basic declaring macro with explist name of tu::preserve<...> object (aka instance)
-    i=9;
-    std::cout<<i<<std::endl;
-    //instance.restore(false);
-#if PRESERVE_ADVANCED
-    instance.
-        onBeforeRestore([&](tu::preserve_base* _context_) {
-            INFO("my lambda 0",VARVAL(i),VARVAL(j),VARVAL(k),VARVAL(l),VARVAL(_context_->restore()));
-        });
-#endif
+    i=10; j=04; k=42; l=44;
+    INFO("local modified:", VARVALS(i,j,k,l));
+ # if 0
+    instance.restore(false); // commit changes
+ # else
+    instance.restore(true); // rollback changes
+ # endif
   }
-  std::cout<<i<<std::endl;
+  INFO("after:", VARVALS(i,j,k,l));
 }
 
 void preserve_demo_1()
@@ -35,37 +29,17 @@ void preserve_demo_1()
     std::string name("Michel");
     INFO("intial:",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
 
-
     try {
-
         PRESERVE_IN(LocalPreserver,  a,d,pa,name);
-#if PRESERVE_ADVANCED
-        // Do something before restoring in case the body is left by some reason
-        LocalPreserver.
-            onBeforeRestore([&](tu::preserve_base* _context_)
-                {
-                    INFO("my lambda 0",_context_->restore());
-                    INFO("before restoring:",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
-
-                    /*
-                     You can implement here a condition that causes restoring the values
-                     or leave them as they are. Not restoring is actually a commit, so
-                     then 'preserve' can handle transactions.
-
-                     _context_->restore( <if rollback condition is met> ); // to commit, no restoring needs to be done.
-                     */
-
-                });
-#endif
-      INFO(VARVAL(LocalPreserver.restore()));
-      // Modify
-      d=456;  a=2;  pa= &b;  name="Peter";
-      INFO("modified:",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
-      throw "oops";
+        INFO(VARVAL(LocalPreserver.restore()));
+        // Modify
+        d=456;  a=2;  pa= &b;  name="Peter";
+        INFO("modified:",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
+        throw "oops";
     }
     catch ( const char* msg )
     {
-      INFO(VARVAL(msg));
+      INFO("Catched:", VARVAL(msg));
     }
 
     INFO("restored",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
@@ -306,13 +280,13 @@ void info_demo()
     std::ostringstream Query1;
     // write to Query
     {
-    # if 0
+    # if 1
       // use (old style) macro encapsulation, certain extended settings are not supported
       LOCAL_MODIFIED(INFO_STREAM_PTR);
       INFO_TO(Query1);
     # endif
 
-    # if 0
+    # if 1
       // control all settings locally, usefull if there are mulitple collections of settings to be managed, future save when more settings are added.
       LOCAL_MODIFIED(tu::AppliedInfoSettingsPtr);
       tu::InfoSettings mySettings;
@@ -386,7 +360,13 @@ void info_demo()
     CERROR("write to stderr",VARVAL(interest),ENDL,VARVAL(Pii),VARVAL(spi),ENDL,VARVAL(eenderde1),VARVAL(eenderde2));
 
     INFO("Back on stdout");
-}
+
+    int multipleNumbers[]={1,2,3,4,5,6,7};
+    std::string multipleWords[]={"van","daag","do","ik","geen","ruk","!",};
+
+    INFO(VARVALS(multipleNumbers,multipleWords));
+
+}// info_demo
 
 void STATEREPORT_demo()
 {
@@ -483,42 +463,22 @@ void append_splitted_demo()
     for( auto ostr:out ) INFO(VARVAL(ostr));
 }
 
-int main(int , char **)
+int main(int _argc, const char **_argv)
 {
-    preserve_demo_2(/* _fail = */false );
-    return 0;
-
-#if 0
+    // Whever using the util library, first initialize it.
+    tu::Initialize(_argc, _argv);
+#if 1
     INFO("Util demos");
     preserve_demo_0();
     preserve_demo_1();
     preserve_demo_2(/* _fail = */false );
     preserve_demo_2(/* _fail = */true );
     findIndex_demo();
-#endif
-#if 0
     info_demo();
-#endif
-#if 1
     STATEREPORT_demo();
-
-    // LOCAL_MODIFIED(); Does preserve nothing, gcc version >= 11.2 gives the following:
-    // warning: empty parentheses were disambiguated as a function declaration [-Wvexing-parse]
-    // remove parentheses to default-initialize a variable
-    // or replace parentheses with braces to value-initialize a variable.
-    // It is a debatable warning, the compiler should "see" it as a cpp macro, we could eventually suppress the warning.
-    // However, the best solution here is to simply remove the macro statement, since it has no effect.
-    // Second best (as saying, we might later want to preserve something) is to outcomment it.
-    // Thrird: we could put in a dummy variable to preserve.
-    // Since the policy is not to accept warnings, the -Wvexing-parse warning should not be ignored.
-    // ----------------
-    //LOCAL_MODIFIED();      // opting for 2nd
+ // LOCAL_MODIFIED();  valid problem detection, because LOCAL_MODIFIED without telling which variable is pointless.
     INFO("Do somesthing");
-#endif
-
-#if 0
     append_splitted_demo();
-#endif
-
     return 0;
+#endif    
 }

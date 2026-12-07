@@ -25,7 +25,6 @@ template <> class preserve<>;
 class preserve_base
 {
 // configure OnBeforeRestore, disable when not needed because std::function causes a lot of overhead.
-#define PRESERVE_HAS_ONBEFORERESTORE 0
 
   private:
     //bool m_restore=true;
@@ -35,36 +34,7 @@ class preserve_base
         unsigned m_restore:1;
     };
 
-#if PRESERVE_HAS_ONBEFORERESTORE
-  private:
-    static std::function<void(preserve_base*)> OnBeforeRestore_dummy_lambda()
-    {
-        return [&](preserve_base*)
-        {
-          //  DBG_INFO("dummy_lambda"); // for test and debug
-        };
-    };
-    std::function<void(preserve_base*)> m_onBeforeRestore = OnBeforeRestore_dummy_lambda();
-
-  protected:
-    void runOnce_onBeforeRestore()
-    {
-        m_onBeforeRestore(this);
-        m_onBeforeRestore = OnBeforeRestore_dummy_lambda();
-    }
   public:
-    //property (in/set)
-    void onBeforeRestore(decltype(m_onBeforeRestore) const& _onBeforeRestore)
-    {   m_onBeforeRestore= _onBeforeRestore;
-    }
-#else
-    protected: void runOnce_onBeforeRestore(){
-
-    }
-#endif
-
-  public:
-
     preserve_base()
     : m_restore(true)
     {
@@ -84,7 +54,6 @@ class preserve_base
 
     ~preserve_base()
     {
-        preserve_base::runOnce_onBeforeRestore();
     }
 
 

@@ -1,7 +1,12 @@
-Changelog march..june 2017
+Changelog march..
+* first: june 2017
+* last: december 2026
 ==========================
+After a introduction section the changes are logged from most recent in the
+beginning of the file and increasingly older changes following.
 
-Prelude
+
+Prelude for the 'tosics::util' library.
 -------
 
 In august 2015 it was decided that the spinoff of another project, 'util' will
@@ -25,9 +30,16 @@ Notice, tosics::util is usefull but not perfect, certain refactoring and
 architectual and funtional development is still to be done. The trace back
 functionality is weak.
 
+Util is a semi 'header' only library. That is there are multiple functional
+headers where most functionality resides, as templetes or inline classes.
+Only if needed, some functionality is in utils.cpp. util.hpp covers most
+small general purpose functionalitities, where as the other headers form
+special use. If you need functionality, do include a separate header, the library
+is designed to pull in everything at once by include "tosics_util.hpp".
+
 Related projects
 ----------------
-qnode   :  util was born out of it. Treenode is a specialized key-value
+qnode   :  util was born out of it. qnode is a specialized key-value
             database.
 
 cpx     :   cpx (ComPile and eXecute) is build on top of util, meanwhile it is
@@ -35,8 +47,100 @@ cpx     :   cpx (ComPile and eXecute) is build on top of util, meanwhile it is
             Cpx lets you run C++ as a script, fast prototyping and do
             high order metaprogramming.
 
+Looking for removed code sections? Check trash.cp_ . But its trash and not always
+consequently old code will end here. There is no usefullness guarantee for it,
+in case you recover something from it. Better check what's in the got repo or
+inside ~/Archives/mkbak or ~/Archives/snapshots.
 
-CHANGES
+
+_______________________________________________________________________________________________________________________
+CHANGES (Novenber 2026)
+-------
+
+O v e r v i e w
++ First use of AI assisted coding in ask and agent mode.
+- extra_type_traints.hpp and info.hpp fix, allowing printing automatic container items printing again.
+- Much better build script, and compilation output processing with postprocess.awk, which also filters include guard warnings.
+- Introduced `project_include_guard_warning_test.sh` to test for multiple include guards in headers.
+- Updated `stdinc.hpp` to include `<bit>`, `<functional>` and `<print>` headers.
+- Modified `tosics_util.hpp` to include a precompiled header warning for `stdinc.hpp` and added `fingerprint4.hpp`.
+- Corrected a typo in `trash.cp_` for a member function parameter name.
+- Enhanced `util.cpp` with improved signal handling and program argument initialization.
+- Refactored `util.hpp` to include a check for program arguments initialization and added inline functions for better readability.
+- Updated `util_demos.cpp` to streamline demo functions and improve output clarity.
+
+D E T A I L S
+
+1. fingerprint (info.hpp -> fingerprint4.hpp)
+Improved true 64 bit encoding fingerprint, using 'Ø' 'ø' to encode 62 and 63
+The short check sequence is imporved, moved to the begin of the fingerprint
+with a '_' to separate it from the fingerprint. The code has been removed
+from info.hpp to fingerprint4.hpp. The created fingerprint is a compaction
+of sha1 with crc32 and (so far) is known to produce fully unique, collision
+free fingerprints of the input data (altough such cannot be theoretically proven.
+The cpx project uses it for source code hashes.
+(Mabe replace it with https://github.com/BLAKE3-team/BLAKE3) in future.
+
+2. Removed depricated OnBeforeRestore feature from preserve.hpp.
+It was never used and itys functioning confused me, so lets not wast time with it anymore.
+Evetually something similar can be brought back into it when there is a demand for it.
+
+3. Improved build.sh script.
+Project generalized, the same script works for util as well cpx (altough, as project owning copies)
+Uses (new)...util/postprocess.awk to filter and colororize the output.
+Reports included header files of the project, without precompiled stdinc.hpp, it reports all.
+CMakeList changes, related to the build, warnings treated as errors, prepared for more warnings
+(new) project_include_guard_warning_test.sh is used for testing postprocess.awk, also (failing)
+builds can be used to test it.
+New: build_environment.sh defines simple short commands by environment functions or aliasses.
+Workflow:
+* bu    : builds the utility library
+* utkd  : runs the util demos and compares the result to 'demos-output-reference.asc'
+          Because demos also prints pointer addresses, there will always be differences.
+          I know, real tests (in future) are prefered,
+          but this is what is available with relative low effort.
+* bx    : TODO cpx build
+
+4. Fixing container items printing in VARVALS
+(extra_type_traits.hpp util_demos.cpp info.hpp)
+This was the tough one I was looking up to do. But on this particular I got assistance from AI.
+Altough its first soulution was a bit of cheating (sideways working alternative imeplementation),
+the final solution came down to forward declare custom operator << implemenations as the
+extra_type_traits handling did depend on it. Unfortunate this is very intertwined so
+an attempt to split forward declarations from extra_type_traits was rolled back.
+Multilevel templates, and type specific pretty container type printing of any type
+is powerfull and complex. So is also the declaration and source code.
+The source code is manually reformatted to impproeve the readability.
+(template) declaration identation is used, such that the symbol of function, tye or class
+is always easy to find because it is the one starting unindented at the first column.
+I do not further invest time in principal imporovements.
+It works, and time is better spend on use it
+for development of cpx.
+
+5. Fixes in util.cpp
+It was unchecked whether or not the util library was initialized.
+That could cause a segmenation fault. The code is now much more robust.
+tosics::Executable is added and used in fatal (abort) scenarios, we cannot relay on normal program behavior.
+We can also check for presense and value of compiletime preprocessor
+variables. The main concern here is to be sure that ASSERT is realy
+active to check conditions, instead of assuming it.
+Notice that in cpx, the preprocessor runs twice, once on project
+local files and in general when compiling. In combination with
+PHP based preprocessing it gives many oppertunities.
+Altough I did not deepdive in very demo code in util_demos.cpp,
+I think all demos are enabled and running.
+Ssome changes are made to accommodate the modifications made in the library.
+
+Lets finish by not claiming, everything is documeted here.
+Several trivial changes
+- also in other project files -
+can be discovered in the git diffs.
+In case I forgot relevant changes I'll update this Changelog later.
+_______________________________________________________________________________________________________________________
+
+
+
+PRIOR CHANGES (this was mainly before 2020 and some till august 2024)
 -------
 Changes are reported in (sorted) order of differences, not time or functional
 related.

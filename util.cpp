@@ -3,9 +3,12 @@
 namespace tosics::util {
 
 #pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wold-style-cast"
-const void* SCX_MAP_FAILED=   ((const void*)-1);// == MAP_FAILED  but type is const void*
+# pragma GCC diagnostic ignored "-Wold-style-cast"
+  const void* SCX_MAP_FAILED=   ((const void*)-1);// == MAP_FAILED  but type is const void*
 #pragma GCC diagnostic pop
+
+constexpr size_t EXECUTABLE_BUFFER_SIZE=256;
+char Executable[EXECUTABLE_BUFFER_SIZE]= "<unknown> Uninitialized ProgramArguments";
 
 /*
 _______________________________________________________________________________________________________________________
@@ -386,28 +389,77 @@ LeftShiftOut_First_ProgramArgument(std::vector<std::string>::size_type _number_o
     return State(0);
 };
 
-
-
+// Development switched signal handler.
+#if 0
+// Safe fallback signal handler in case the dynamic variant with stacktrace does not function.
+// But unfortunale, without a stackstrace.
     void
-On_signal_do_abort(int _signal)
+On_signal_do_abort(int) noexcept
 {
-    psignal(_signal,STREAM2STR("executable:"<<ProgramArguments[0]<<" at: "<<__FILE__<<':'<<__LINE__<<": "<<__PRETTY_FUNCTION__).c_str());
-#if 1
+    static constexpr char location[] =
+        ": fatal SIGSEGV at: " __FILE__ ":" STRINGIZE(__LINE__) ": "
+    ;
+    Fake_use(::write(STDERR_FILENO, Executable, strnlen(Executable, EXECUTABLE_BUFFER_SIZE)));
+    Fake_use(::write(STDERR_FILENO, location, sizeof(location) - 1));
+    Fake_use(::write(STDERR_FILENO, __PRETTY_FUNCTION__,
+                  sizeof(__PRETTY_FUNCTION__) - 1));
+    Fake_use(::write(STDERR_FILENO, "\n", 1));
+    std::abort();
+}
+#else
+// Provides dynamic information and stacktrace, invaluable during development, but is not guaranteed safe.
+    void
+On_signal_do_abort(int _signal) noexcept
+{
+        constexpr char const
+    AT_LOCATION[] = " at: " __FILE__ ":" STRINGIZE(__LINE__) ": "
+    ;
+        std::string
+    message = STREAM2STR("Executable:" << Executable << AT_LOCATION << __PRETTY_FUNCTION__)
+    ;
+    psignal(_signal, message.c_str());
     auto stacktrace=STREAM2STR(TOSICS_UTIL_STACKTRACE);
     CERROR(VARVALS(_signal,stacktrace));
-#endif
     abort();
 }
+#endif
+
 
     void
 Initialize(int _argC, char const* _argV[])
 {
-    signal(SIGSEGV, On_signal_do_abort);
-    for( int argI=0; argI<_argC; ++argI ){
-        ProgramArguments.emplace_back(_argV[argI]);
+    // Normally double multiple initializations are rejected,
+    /// but the ProgramArguments vector is mutable, by clearing it,
+    //// reinitialization can be enforced.
+    if (ProgramArgumentsAreIniitialized()) {
+# if DEBUG
+        std::cerr<<"\nWARNING: "<< __PRETTY_FUNCTION__<< " avoided to be called more then once, as it should be."<< std::endl;
+# endif
+        return;
     }
-}
+    // Store for emergancies
+        char const*
+    from= (*_argV && **_argV) ? *_argV : "Unknown <Executable>?"
+    ;
+    std::strncpy(Executable, from, EXECUTABLE_BUFFER_SIZE);
 
+    // segmentation fault handler (with stack trace)
+    if (std::signal(SIGSEGV, On_signal_do_abort) == SIG_ERR) {
+        std::fputs("util::Initialize: failed to install SIGSEGV handler\n", stderr);
+        std::abort();
+    }
+
+    // Newer C++ style loop free copy of program arguments to the runtime ProgramArguments vector.
+        auto
+    makeStringItem = [](char const* arg) { return std::string{arg};}
+    ;
+        auto
+    string_arguments = std::views::counted(_argV, _argC) | std::views::transform(makeStringItem)
+    ;
+    ProgramArguments = std::ranges::to<std::vector<std::string>>(string_arguments);
+
+    // Guard duplicate initializations
+}
 
 namespace fs=std::filesystem;
 

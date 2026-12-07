@@ -20,7 +20,7 @@ Slot
         memberfunc_type        mutbl_view;
 
       public:
-        memfn_views(memberfunc_type const& _mutbl_view) : mutbl_view(_mutbl_view) {}
+        memfn_views(memberfunc_type const& _mu11tbl_view) : mutbl_view(_mutbl_view) {}
         memfn_views(memberfunc_const_type const& _const_view) : const_view(_const_view) {}
 
             template <typename Func_T> memfn_views&
@@ -917,3 +917,609 @@ DumpBacktraceInFileStream(int backtrace_output_filehandle_)
 
       // DumpBacktraceInFileStream(STDERR_FILENO);
     tosics::util::DumpBacktraceInFileStream();
+
+            char const* outputbuffer_max_last= m_outputbuffer+ ( sizeof m_outputbuffer )- 1;
+            if ( EXPECT_false_FROM(pUnc64>= outputbuffer_max_last) ) return;
+
+//{ from info.hpp, code is updated and moved to fingerprint4.hpp
+//////////////////////////////////////////////////////////////////////////////////////////////////////////
+#if 0
+// To be replaced by fingerprint4
+extern uint32_t LittleEndianCrc32Table[256];
+
+
+class BitShifter
+{
+    uint64_t m_shiftbuffer=0;
+    uint16_t m_bitshiftCnt=0;
+
+  public:
+    /*
+     *  x << y may actually be implemented as x << ( y % (MAX_SHIFT_OF_BITS+1) )
+     *  For example x << 64 can do x << ( 64 % 64 ) which is x << 0.
+     *  This is not desired here. Any shift more then MAX_SHIFT_OF_BITS will
+                                                                                                                                                                                                                *  remove all the bits.
+                                                                                                                                                                                                                *
+                                                                                                                                                                                                                *  Practically, when _bits is 64 or more, assume that all bits (aka, the internal buffer) is transfered.
+                                                                                                                                                                                                                *  See if ( EXPECT_false_FROM(_bits>MAX_SHIFT_OF_BITS)) ... in inShiftLeft() and outShiftRight().
+     */
+
+    static constexpr uint16_t MAX_SHIFT_OF_BITS = ( sizeof m_shiftbuffer ) * 8 -1;
+
+        static uint16_t
+    MaxBitsToShiftOutRight(uint64_t _bits_from) // count shift operations needed to remove any bit bit set from _bits_from
+    {
+
+        uint16_t count_shift_1bit_right_operations=0;
+        while ( _bits_from ) {
+            ++count_shift_1bit_right_operations;
+            _bits_from >>=1ull;
+        }
+        return count_shift_1bit_right_operations;
+    }
+
+    BitShifter(uint64_t  const& _shiftbuffer=0ull)
+    : m_shiftbuffer(_shiftbuffer)
+    {
+    }
+        uint64_t
+    shiftbuffer() const
+    {
+        return m_shiftbuffer;
+    }
+        void
+    shiftbuffer(uint64_t const& _shiftbuffer)
+    {
+        m_shiftbuffer= _shiftbuffer;
+    }
+        void
+    update_bitshiftCnt() // set to value that allows to right shift out all bits currently set
+    {
+        m_bitshiftCnt = MaxBitsToShiftOutRight(m_shiftbuffer);
+    }
+        uint16_t
+    bitshiftCnt() const
+    {
+        return m_bitshiftCnt;
+    }
+        void // input: the least signifficant  _bits bits, moving current bitsfiels to the left
+    inShiftLeft(uint64_t const& _value, uint16_t const&  _bits)
+    {
+        if ( EXPECT_false_FROM(_bits > MAX_SHIFT_OF_BITS) ) {
+            m_bitshiftCnt= MAX_SHIFT_OF_BITS+ 1;
+            m_shiftbuffer= _value;
+            return;
+        }
+        m_bitshiftCnt+= _bits;
+        ( m_shiftbuffer<<= _bits )|= ( _value & Mask(_bits) );
+    }
+        uint64_t // output: the least signifficant _bits bits, moving the remaining bits to the right
+    outShiftRight(uint16_t _bits)
+    {
+        if ( EXPECT_false_FROM( _bits > MAX_SHIFT_OF_BITS ) ) {
+            decltype(m_shiftbuffer) out = m_shiftbuffer;
+            m_shiftbuffer= 0;
+            m_bitshiftCnt= 0;
+            return out;
+        }
+        if ( _bits> m_bitshiftCnt ) {
+            _bits= m_bitshiftCnt;
+            m_bitshiftCnt= 0;
+        }
+        else {
+            m_bitshiftCnt-= _bits;
+        }
+
+        decltype(m_shiftbuffer) out= m_shiftbuffer & Mask(_bits);
+        m_shiftbuffer>>= _bits;
+        return out;
+    }
+};
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+/*
+ * StrongIdentifier, creates a hash based on SHA1 but with extra requirements on the resulting hash.
+ * 1. The hash result can be used as a identifier name.
+ * 2. The hash uses the full and possible range of characters, 62 in total A-Z,a-z,0-9 and A-Z,a-z for the first characrer.
+ *    It is far sorter than a SHA1 hash. Binary 0-9 are encoded as 0-9 digits.
+ * 3. The SHA1 delivers 160 bits, plus a crc32 algorithm delivers 32 bits, then these 196 bits are compressed into 32 characters.
+ * 4. Use of differentiating counters for specific indexes to harden the identifier uniqueness.
+ * 5. No hash can guarantee full 100% uniqueness. But StrongIdentifier has been field tested against the complete filesystem
+ *    of the test system to provide unique hashes for every file that has unique content, at least as good or better then SHA1.
+ *
+ * 6. OMISSION: Currently. It can only be used once, there is no reset or restart build in.
+ *    You will need no create/initialize/construct a new object. This is usually no problem,
+ *    because it should be declared locally on the stack.
+ */
+
+class SHA1 //StrongIdentifier /* SHA1CrcEnc64Id */  // customized for use in tosics, covering common cases
+: public sha1::SHA1
+{
+    // NOTE: Numbers used are non-magic, they rather are psysical fixed values, do not change/parameterize them.
+
+    using sha1::SHA1::SHA1;
+    using sha1::SHA1::processBytes;
+
+    constexpr static char NUMS_0_65_TO_CHAR[]="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-+?";
+    // The extended version has 64 i.s.o. 62 usable characters by adding ø and Ø so ...
+    //   is62cnt and is66cnt logic is not required anymore.
+    // Ø and ø can be used in filesystems as well C identifiers by most compilers.
+    // notice that using NUMS_0_67_TO_UTF32CHAR invalidates existing hashes.
+    // mto F10q19ma1820 : Append other source code to facilitate NUMS_0_67_TO_UTF32CHAR
+    //                    Keep NUMS_0_65_TO_CHAR based logic append
+    // A fixed-width UTF-32 character array.
+    // Using char32_t and a UTF-32 literal (U"...") ensures that every logical
+    // characterwhether ASCII or a multi-byte Unicode code point like Ø or øoccupies
+    // exactly one 32-bit element. This guarantees O(1) direct index-based lookup
+    // without variable-length byte offset issues.
+    // NOTE: Using this will also require char32_t* to iterate over.
+    constexpr static char32_t NUMS_0_67_TO_UTF32CHAR[] = U"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZØabcdefghijklmnopqrstuvwxyzø_-+?";
+
+
+    constexpr static unsigned MODULO_VALUE= 10 + 26 + 26;  // (count 0-9) + (count A-Z) + (count a-z)
+                    // new    MODULO_VALUE= 10 + 27 + 27;  // (count 0-9) + (count A-Z,Ø) + (count a-z,ø)
+
+
+
+    uint32_t m_heur=0;      // sum or might be other heuristics value, by default litle endian crc32
+    char m_outputbuffer[40];// size is 8 byte aligned
+
+#if 0
+// Google Gemini forsaw use full code to stream back the UTF32 character codes as UTF8 varaible sized characters into the character buffer.
+
+// Encodes a char32_t code point directly into a UTF-8 byte buffer
+// via a raw pointer reference, advancing it automatically.
+inline void encode_utf8(char32_t c, char*& dest) {
+    if (c <= 0x7F) {
+        *dest++ = static_cast<char>(c);
+    } else if (c <= 0x7FF) {
+        *dest++ = static_cast<char>(0xC0 | (c >> 6));
+        *dest++ = static_cast<char>(0x80 | (c & 0x3F));
+    } else if (c <= 0xFFFF) {
+        *dest++ = static_cast<char>(0xE0 | (c >> 12));
+        *dest++ = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+        *dest++ = static_cast<char>(0x80 | (c & 0x3F));
+    } else if (c <= 0x10FFFF) {
+        *dest++ = static_cast<char>(0xF0 | (c >> 18));
+        *dest++ = static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+        *dest++ = static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+        *dest++ = static_cast<char>(0x80 | (c & 0x3F));
+    }
+}
+#endif
+
+#if 1
+// better solution, still doing single character increments most of the time.
+// the compiler translates "Øø" at the end as 4 bytes of multibyte UTF8 characters of 2 byte each.
+
+    inline void
+write_char_to_stream( char*& dest_, int _logical_index )
+{
+        static const char
+    b[]= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzØø"
+    ;
+        const char*
+    p_src= ( b+ _logical_index )
+    ;
+    if ( _logical_index< 62)
+      [[likely]] {
+        ( *dest_++ )= ( *p_src );
+    }
+    else
+      [[unlikely]] {
+        ( *dest_++ )= *( p_src+= ( _logical_index& 1) );
+        ( *dest_++ )= ( *++p_src );
+    }
+} // write_char_to_stream
+
+#endif
+
+
+  public:
+    //SHA1() {}
+
+  private:
+        void
+    process6uint32wordsTo37Chars(
+                        uint32_t const& _word11, uint32_t const& _word12, uint32_t const& _word13,
+                        uint32_t const& _word21, uint32_t const& _word22, uint32_t const& _word23)
+    {
+        // The first and last 4 characters are self check values so that you can do
+        // fast unequivalence checks aka (following psuedo code):
+        //    if ( a[0] != b[0] ) return false;
+        //    if ( a[33,34,35,36] != a[33,34,35,36] ) return false
+        //    return a[1..32]==b[1..32]
+        // If those characters do not match, then characters 1..33 can be the same,
+        // generated from another origin.
+
+        BitShifter bs;
+        char *pUnc64=m_outputbuffer+3; // only lambda encode6BitsToChar is allowed to alter this value
+        char const* outputbuffer_max_last= m_outputbuffer+ ( sizeof m_outputbuffer )- 1;  // 3 char positions reserved
+        uint64_t is62cnt=0,is63cnt=0, has3bitsCnt=0, otherCnt=0;
+        uint64_t sum=0;
+
+            auto
+        index2pos=[this,pUnc64]() -> uint64_t
+        {
+            uint64_t tpos= pUnc64-m_outputbuffer;
+            while (tpos>=MODULO_VALUE) tpos-= MODULO_VALUE;
+            return tpos;
+        };
+
+            auto
+        encode6BitsToChar=[&]()
+        {
+            // avoid m_outputbuffer overflow, any remaining encodig values are simply cut of and lost, but this is very unlikely to happen
+            if ( EXPECT_false_FROM(pUnc64>= outputbuffer_max_last) ) return;
+
+            uint64_t pre_index = bs.outShiftRight( 6), index;
+            sum+=pre_index;
+// pragma disable -Wimplicit-fallthrough=
+            switch (pre_index) { // to determine index and manage counters
+                case  7: case 11: case 13: case 14: case 19:
+                case 21: case 22: case 25: case 26: case 28:
+                case 35: case 37: case 38: case 41: case 42:
+                case 44: case 49: case 50: case 52: case 56:
+                    // count the values that each have 3 bits set and 3 bits cleared
+                    ++has3bitsCnt;
+                    index = pre_index;
+                    break;
+
+                case MODULO_VALUE:
+                    ++is62cnt;
+                    index = /* 0 + */index2pos();
+                    break;
+
+                case MODULO_VALUE+1:
+                    ++is63cnt;
+                    index = MODULO_VALUE- index2pos();
+                    break;
+
+                default:
+                    ++otherCnt;
+                    index = pre_index;
+            }
+// enable
+            *pUnc64++ = NUMS_0_65_TO_CHAR[ index];
+
+            // ASSERT(index<sizeof NUMS_0_65_TO_CHAR);
+        };
+
+        *m_outputbuffer = 'X'; // will be replaced at the end by selection with firstindex
+#if 1 /*test, 1 to check tail termination in debugger, otherwise to be set to: #if 0 .*/
+        memset(m_outputbuffer, 'X', ( sizeof m_outputbuffer ));
+#endif
+        // 3 * 32 bits = 96 bits shiffed in, 6 bits * 16 shifted out
+        sum=0;
+
+        // 3*32 is 1st 96 bit group - 16*6bit is 0 bits remaining
+        /*in*/ bs.inShiftLeft( _word11, 32);  /*out*/ encode6BitsToChar();  encode6BitsToChar();encode6BitsToChar();encode6BitsToChar();encode6BitsToChar(); // 2 bits remaining
+        /*in*/ bs.inShiftLeft( _word12, 32);  /*out*/ encode6BitsToChar();  encode6BitsToChar();encode6BitsToChar();encode6BitsToChar();encode6BitsToChar(); // 4 bits remaining
+        /*in*/ bs.inShiftLeft( _word13, 32);  /*out*/ encode6BitsToChar();  encode6BitsToChar();encode6BitsToChar();encode6BitsToChar();encode6BitsToChar(); // 6 bits remaining
+                                                                          /* process left over 6 bits till no (0) bits are remaining */ encode6BitsToChar(); // 0 bits remaining
+
+        // 3*32 is 2nd 96 bit group - 16*6bit is 0 bits remaining
+        /*in*/ bs.inShiftLeft( _word21, 32);  /*out*/ encode6BitsToChar();  encode6BitsToChar();encode6BitsToChar();encode6BitsToChar();encode6BitsToChar(); // 2 bits remaining
+        /*in*/ bs.inShiftLeft( _word22, 32);  /*out*/ encode6BitsToChar();  encode6BitsToChar();encode6BitsToChar();encode6BitsToChar();encode6BitsToChar(); // 4 bits remaining
+        /*in*/ bs.inShiftLeft( _word23, 32);  /*out*/ encode6BitsToChar();  encode6BitsToChar();encode6BitsToChar();encode6BitsToChar();encode6BitsToChar(); // 6 bits remaining
+                                                                          /* process left over 6 bits till no (0) bits are remaining */ encode6BitsToChar(); // 0 bits remaining
+        ASSERT( bs.shiftbuffer()==0 );
+
+        // Now the created profile by the sum of the all the encoded 6bit values (in range of full 0..63) and the
+        // counters when exceeded 62 is added to the begin of the output buffer. This makes the code more distinct
+        // from hash code clashes caused by re-encoding to position depended values. The sum can represented by
+
+        #if 0   // bit density estimation simulation
+from math import floor, log2, sqrt
+def bits_for(value):
+    return log2(value)
+cnt = 0
+sum = 0
+total_i=0
+for i in range(0,32):
+    for j in range(0,32):
+        if  i+j <= 32:
+            total_i=total_i+i
+            cnt  = cnt + 1
+            sum = sum + i*(32+j)+j
+
+max_index_sum=32*63
+#print(total_i/cnt,bits_for(total_i/cnt))
+
+avg_ij=sum/(2*cnt)
+print(sum,cnt,max_index_sum, avg_ij)
+
+print(bits_for(max_index_sum))
+print(bits_for(avg_ij))
+// python ~/try/ij_space.py
+// 242792 559 2016 217.16636851520573
+// 10.977279923499916 -> 11 bits for the sum
+// 7.76265688714738 -> 8 bits for is62cnt and is63cnt
+
+
+    #endif // bit density estimation simulation
+        uint64_t profile= ( sum<< 10 )+ ( is62cnt<< 5 ) + is63cnt;
+        bs.shiftbuffer( profile );
+        bs.update_bitshiftCnt();
+        sum= 0;
+        // worse then worst-case: log2(2016*1024+32*32*32+32*32) = 21 bits
+        // extra 3 characters (18 bits) from the profile,
+        encode6BitsToChar();encode6BitsToChar();encode6BitsToChar();
+        // Now is62cnt is62cnt has3bitsCnt might e changed again
+        // max 3 bits left to contribute to firstindex
+
+        // Determine 1st character, this can only be A..Z,a..z but no 0..9
+        constexpr static unsigned FIRSTCHAR_MODULO_VALUE= MODULO_VALUE- 10;
+        uint64_t firstindex = 10+ ( bs.shiftbuffer()<< 10)+ ( is63cnt<< 5 )+ is62cnt;
+        //INFO(VARVALS(is62cnt,is63cnt,sum,profile,bs.shiftbuffer(),firstindex));
+        // reduce value till its in range of [10...]MODULO_VALUE
+        while ( firstindex >= MODULO_VALUE ) firstindex -= FIRSTCHAR_MODULO_VALUE;
+        ASSERT( firstindex>= 10 ); ASSERT( firstindex<= MODULO_VALUE );
+
+        ASSERT( pUnc64<= ( m_outputbuffer + ( sizeof m_outputbuffer )- 3 ) );
+        ASSERT( has3bitsCnt < MODULO_VALUE && otherCnt < MODULO_VALUE );
+#if DEBUG
+        uint64_t encodeCnt=has3bitsCnt+is62cnt+is63cnt+otherCnt;
+        ASSERT( encodeCnt==35 ); // must excactly match number of calls to encode6BitsToChar()
+        ASSERT( m_outputbuffer + 3 + encodeCnt == pUnc64 );
+#endif
+        // Store first 3 characters, a hash of hash,
+        // if 1st 3 are same (nearly 200e3 possibilities - but not without collissions),
+        // it is likely that rest is the same. So the first (3 or more) characters could
+        // be used to split hashes in 2 parts (aka, 1st a directory, 2nd filename).
+        m_outputbuffer[0] = NUMS_0_65_TO_CHAR[ firstindex ];
+        m_outputbuffer[1] = NUMS_0_65_TO_CHAR[has3bitsCnt];
+        m_outputbuffer[2] = NUMS_0_65_TO_CHAR[MODULO_VALUE - otherCnt];
+
+        *pUnc64++ = '\0';
+        *pUnc64++ = '\0';
+
+        ASSERT( 40== ( pUnc64- m_outputbuffer ) ); // should have reached the end of the buffer
+        ASSERT( strlen(this->outputbuffer())==38 ); // should aways have 38 characters in total
+    }
+        void
+    bussybox_crc32_block_endian0(const void* const _data, size_t _len)
+    {
+        // I dont need to invent crc32. I grabbed proven code from the bussybox project.
+        // But only what I need. Thats the little endian table and block algorithm.
+        // Dont try to use range based loop or std::for_each here, its already tried before.
+        // It is inappropiate or causes boilerplate code.
+        for(auto pDataByte= static_cast<uint8_t const*>(_data), end= pDataByte+_len;
+            pDataByte< end; ++pDataByte) {
+            uint8_t lecTableItemIndex(static_cast<uint8_t>(m_heur) ^ *pDataByte);
+            m_heur = LittleEndianCrc32Table[ lecTableItemIndex] ^ ( m_heur>> 8 );
+        }
+    }
+
+  public:
+        void
+    processBytes(const void* const _data, size_t _len)     // WARNING: designed not to overide sha1::SHA1::processBytes
+    {
+        (void) sha1::SHA1::processBytes(_data,_len);
+        bussybox_crc32_block_endian0(_data, _len);
+    }
+        void
+    processString( std::string _s )
+    {
+        this->processBytes( static_cast<void const*>( _s.data()), _s.length());
+    }
+        char const*
+    make_digest_string()
+    {
+        sha1::SHA1::digest32_t digest;//array of int32 decays to pointer, which allows modification in getDigest() call.
+        getDigest(/*output to*/digest);
+        sprintf( m_outputbuffer, "%04x%04x%04x%04x%04x%04x",
+                 digest[0],digest[1],digest[2],digest[3],digest[4],m_heur);
+        return m_outputbuffer;
+    }
+        char const *
+    make_fingerprint()
+    {
+        // When adding _startChr to the output in 'A-Z,a-z then the resulting output can be used as a variable name, not just as filename
+        sha1::SHA1::digest32_t digest;
+        sha1::SHA1::getDigest(/*output to*/digest);
+        process6uint32wordsTo37Chars(digest[0], digest[1], digest[2], digest[3], digest[4], m_heur);
+        return outputbuffer();
+    }
+
+    // Output property, for reuse output when already calculated. make_digest_string() or make_fingerprint() are to be called before.
+    // otherwise the value is undefined.
+        char const *
+    outputbuffer()
+    {
+        return m_outputbuffer;
+    }
+};
+
+#endif // replaced by fingerprint4.hpp
+//} // from info.hpp, code is updated and moved to fingerprint4.hpp
+
+/*
+//
+//   namespace detail {
+//         // Extracts "Object_T" from GCC's __PRETTY_FUNCTION__ signature:
+//         // "... [with Object_T = MyType; ...]"
+//         template <typename T> std::string_view
+//     type_name()
+//     {
+// #if defined(__GNUC__) || defined(__clang__)
+//         constexpr std::string_view sig = __PRETTY_FUNCTION__;
+//   #if defined(__clang__) // handle different output in sig
+//         constexpr std::string_view key = "[T = ";
+//         constexpr char end_ch = ']';
+//   #else
+//     constexpr std::string_view key = "with Object_T = ";
+//     constexpr char end_ch = ';';
+//   #endif
+//         const auto start = sig.find(key);
+//         if (start != std::string_view::npos) {
+//             const auto val_start = start + key.size();
+//             const auto val_end = sig.find_first_of(";]", val_start);
+//             if (val_end != std::string_view::npos) {
+//                 return sig.substr(val_start, val_end - val_start);
+//             }
+//         }
+//         return sig;
+// #else // for other compilers
+//         return "<unknown-type>";
+// #endif
+//     }//type_name()
+//   }//namespace detail
+//
+// /*ENABLE IF THERE IS A << OPERATOR FOR Object_T */
+// template <
+//     typename Object_T,
+//     std::enable_if_t<is_to_stream_writable<std::ostream, Object_T const&>::value, bool> HasWrOpr = true
+// >
+// inline void
+// now_stream_object(std::ostream* os_, Object_T const& _object)
+// {
+//     (*os_) << _object;
+// }
+// /*ELSE*/
+// template <
+//     typename Object_T,
+//     std::enable_if_t<!is_to_stream_writable<std::ostream, Object_T const&>::value, bool> HasWrOpr = false
+// >
+// inline void
+// now_stream_object(std::ostream* os_, Object_T const&)
+// {
+// #if DEBUG
+//     (*os_) << RED << "?<" << type_name<Object_T>() << ">" << WHITE;
+// # else
+//     (*os_) << RED << "?" << WHITE;
+// #endif
+// }
+// /*END ENABLE IF*/
+//
+
+class preserve_base
+{
+// configure OnBeforeRestore, disable when not needed because std::function causes a lot of overhead.
+#define PRESERVE_HAS_ONBEFORERESTORE 0
+
+  private:
+    //bool m_restore=true;
+    // a nameless struct of bitfields has the advantage that the datatype is extendable with
+    //  control bits witout (to a certain amount) changing size of the datatype.
+    struct {
+        unsigned m_restore:1;
+    };
+
+#if PRESERVE_HAS_ONBEFORERESTORE
+  private:
+    static std::function<void(preserve_base*)> OnBeforeRestore_dummy_lambda()
+    {
+        return [&](preserve_base*)
+        {
+          //  DBG_INFO("dummy_lambda"); // for test and debug
+        };
+    };
+    std::function<void(preserve_base*)> m_onBeforeRestore = OnBeforeRestore_dummy_lambda();
+
+  protected:
+    void runOnce_onBeforeRestore()
+    {
+        m_onBeforeRestore(this);
+        m_onBeforeRestore = OnBeforeRestore_dummy_lambda();
+    }
+  public:
+    //property (in/set)
+    void onBeforeRestore(decltype(m_onBeforeRestore) const& _onBeforeRestore)
+    {   m_onBeforeRestore= _onBeforeRestore;
+    }
+#else
+    protected: void runOnce_onBeforeRestore(){
+
+    }
+#endif
+
+  public:
+
+    preserve_base()
+    : m_restore(true)
+    {
+    }
+
+    preserve_base(preserve_base& _origin)
+    : m_restore(true)
+    {
+        _origin.restore(false);  // only the copied preserve instance will restore, not its origin
+    }
+
+    preserve_base(preserve_base&& _origin)
+    : m_restore(true)
+    {
+        _origin.restore(false);  // only the copied preserve instance will restore, not its origin
+    }
+
+    ~preserve_base()
+    {
+        preserve_base::runOnce_onBeforeRestore();
+    }
+
+
+    //property (out/get)
+    bool restore() const
+    {
+        return m_restore;
+    }
+
+    //property (in/set)
+    void restore(bool const _restore)
+    {
+        m_restore= _restore;
+    }
+
+    void commit()
+    {
+        restore(false);
+    }
+};
+
+void preserve_demo_1()
+{
+    INFO("\npreserve_demo (always restore locally modified objects)");
+
+    int a=1; int b=22222;
+    float d = 123.456;
+    int *pa= &a;
+    std::string name("Michel");
+    INFO("intial:",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
+
+
+    try {
+
+        PRESERVE_IN(LocalPreserver,  a,d,pa,name);
+#if PRESERVE_ADVANCED
+        // Do something before restoring in case the body is left by some reason
+        LocalPreserver.
+            onBeforeRestore([&](tu::preserve_base* _context_)
+                {
+                    INFO("my lambda 0",_context_->restore());
+                    INFO("before restoring:",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
+
+                    /*
+                     You can implement here a condition that causes restoring the values
+                     or leave them as they are. Not restoring is actually a commit, so
+                     then 'preserve' can handle transactions.
+
+                     _context_->restore( <if rollback condition is met> ); // to commit, no restoring needs to be done.
+                     */
+
+                });
+#endif
+      INFO(VARVAL(LocalPreserver.restore()));
+      // Modify
+      d=456;  a=2;  pa= &b;  name="Peter";
+      INFO("modified:",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
+      throw "oops";
+    }
+    catch ( const char* msg )
+    {
+      INFO(VARVAL(msg));
+    }
+
+    INFO("restored",VARVAL(a),VARVAL(d),PTRVAL(pa),VARVAL(name));
+}

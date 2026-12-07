@@ -658,50 +658,56 @@ operator << ( std::ostream& os_, const uint128_t& _u128 )
 
 
 // Allows representing pairs and thereby also maps can be represented (as containers of pairs).
-    template<
-        std_ostream OS_T,
-        typename T1,
-        typename T2
+    template
+    <   std_ostream OS_T
+    ,   typename T1
+    ,   typename T2
     >
 OS_T& operator << (OS_T& os_, const std::pair<T1,T2>& _pair)
 {
     return os_ << _pair.first<< PairItemsSeparation() <<_pair.second;
 }
+
 //:for_each_alternate
 //like for_each, but "alternates" the action with another action only and always between the foreach action
 //This is a very common case where the alternation is a separation between the other action (aka:
 //comma separated values).
 //modified algorithm, body origin: /usr/include/c++/6/bits/stl_algo.h:for_each()
-  template<typename _InputIterator, typename _Function, typename _AlternateFn>
+    template
+    <   typename _InputIterator
+    ,   typename _Function
+    ,   typename _AlternateFn
+    >
     _Function
-    for_each_alternate(_InputIterator __first, _InputIterator __last, _Function __f, _AlternateFn __af)
-    {
-      // concept requirements
-      __glibcxx_function_requires(_InputIteratorConcept<_InputIterator>)
-      __glibcxx_requires_valid_range(__first, __last);
+for_each_alternate(_InputIterator __first, _InputIterator __last, _Function __f, _AlternateFn __af)
+{
+    // concept requirements
+    __glibcxx_function_requires(_InputIteratorConcept<_InputIterator>)
+    __glibcxx_requires_valid_range(__first, __last);
 
 
-      if ( __first!=__last ) {
-        for(;;) {
-            __f(*__first);
-            ++__first;
-            if ( __first == __last ) {
-                break;
-            }
-            //else: alternate actions between actions of __f
-            __af(*__first);
+    if ( __first!=__last ) {
+    for(;;) {
+        __f(*__first);
+        ++__first;
+        if ( __first == __last ) {
+            break;
         }
-      }
-
-      return _GLIBCXX_MOVE(__f);
+        //else: alternate actions between actions of __f
+        __af(*__first);
     }
-namespace
-{ // anonimous namespace to only use what is defined here in this module / this file
+    }
+
+    return _GLIBCXX_MOVE(__f);
+}
+
+namespace // anonymous
+{ // anonymous namespace to only use what is defined here in this module / this file
 
 // Implementation body. Some containers require a different template signature.
-    template<
-        std_ostream OS_T,
-        typename ITERATOR_T
+    template
+    <   std_ostream OS_T
+    ,   typename ITERATOR_T
     >
     OS_T&
 _operator_shiftleft_body(OS_T& os_,  ITERATOR_T const& _begin, ITERATOR_T const& _end)
@@ -719,11 +725,9 @@ _operator_shiftleft_body(OS_T& os_,  ITERATOR_T const& _begin, ITERATOR_T const&
     return os_;
 }
 
-
-
-    template<
-        std_ostream OS_T,
-        typename CONTAINER_T
+    template
+    <   std_ostream OS_T
+    ,   typename CONTAINER_T
     >
     OS_T&
 _operator_shiftleft_body(OS_T& os_,  CONTAINER_T const& _container )
@@ -731,10 +735,10 @@ _operator_shiftleft_body(OS_T& os_,  CONTAINER_T const& _container )
     return _operator_shiftleft_body(os_ , _container.begin(), _container.end());
 }
 
-    template<
-        std_ostream OS_T,
-        typename TU_T,
-        size_t... I
+    template
+    <   std_ostream OS_T
+    ,   typename TU_T
+    ,   size_t... I
     >
     void
 _print_tuple(OS_T& os_, TU_T const& _tup, std::index_sequence<I...>) // requires C++17 index_sequence and folding
@@ -743,32 +747,34 @@ _print_tuple(OS_T& os_, TU_T const& _tup, std::index_sequence<I...>) // requires
     (..., (os_ << (I == 0? "" : TupleItemSeparation()) << std::get<I>(_tup)  ));
     os_ << TupleEnd();
 }
-}//namespace
+}// namespace // anonymous
+
 //_____________________________________________________________________________
 
-
-
-    template<
-        std_ostream OS_T,
-        template <typename...T> typename Container_T,
-        typename... T
-        ,typename std::enable_if_t<is_iterable_v<Container_T<T...> >, int> = 0
+    template
+    <   std_ostream OS_T
+    ,       template           // nested template
+            <   typename...
+            >   typename
+        Container_T
+    ,   typename... T
+    ,   typename std::enable_if_t
+        <is_iterable_v<Container_T<T...>>
+        , int
+        >
     >
     OS_T&
-operator << (OS_T& os_,Container_T<T...>const& _container)
+operator << ( OS_T& os_, Container_T<T...> const& _container )
 {
     return _operator_shiftleft_body(os_,_container);
 }
 
 
-
-
-
 //_____________________________________________________________________________
-    template<
-        typename OS_T,
-        typename T,
-        std::size_t N
+    template
+    <   typename OS_T
+    ,   typename T
+    ,   std::size_t N
     >
     OS_T&
 operator << (OS_T& os_,  std::array<T,N>const& _container   /* TODO: enable if it is a bounded std::array*/)
@@ -778,7 +784,7 @@ operator << (OS_T& os_,  std::array<T,N>const& _container   /* TODO: enable if i
 
 /*
  operate with normal arrays, however char[] is considered the representation for C terminated C strings.
- We have to exclude char[] arrays. It becomes more comlex when 16 bit or 32 bit character codes are used.
+ We have to exclude char[] arrays. It becomes more complex when 16 bit or 32 bit character codes are used.
  We do not need this, we could use std::array which is is almost the same and has some advantages.
  But the real challange is to get the signature for a native array right. That is the
  " T const (&_container)[N]" part.
@@ -788,14 +794,15 @@ operator << (OS_T& os_,  std::array<T,N>const& _container   /* TODO: enable if i
  */
 
 
-    template<
-        typename OS_T,
-        typename T,
-        std::size_t N,
-        typename std::enable_if_t<
-                      ! std::is_same_v<T,char> &&
-                      std::is_array_v<T[N]>
-                      , int> = 0
+    template
+    <   typename OS_T
+    ,   typename T
+    ,   std::size_t N
+    ,   typename std::enable_if_t
+        <  !   std::is_same_v<T, char>
+        &&  std::is_array_v<T[N]>
+        , int
+        >
     >
     OS_T&
 operator << (OS_T& os_, T const (&_container)[N] )
@@ -803,12 +810,9 @@ operator << (OS_T& os_, T const (&_container)[N] )
     return _operator_shiftleft_body( os_ , std::begin(_container), std::end(_container));
 }
 
-
-
-
-    template<
-        typename OS_T,
-        typename ... T
+    template
+    <   typename OS_T
+    ,   typename ... T
     >
     OS_T&
 operator << (OS_T& os_, std::tuple<T...> const& _tup)
@@ -817,326 +821,12 @@ operator << (OS_T& os_, std::tuple<T...> const& _tup)
     return os_ ;
 }
 
-
-
-
-//////////////////////////////////////////////////////////////////////////////////////////////////////////
-extern uint32_t LittleEndianCrc32Table[256];
-
-class BitShifter
-{
-    uint64_t m_shiftbuffer=0;
-    uint16_t m_bitshiftCnt=0;
-
-  public:
-    /*
-     *  x << y may actually be implemented as x << ( y % (MAX_SHIFT_OF_BITS+1) )
-     *  For example x << 64 can do x << ( 64 % 64 ) which is x << 0.
-     *  This is not desired here. Any shift more then MAX_SHIFT_OF_BITS will
-                                                                                                                                                                                                                *  remove all the bits.
-                                                                                                                                                                                                                *
-                                                                                                                                                                                                                *  Practically, when _bits is 64 or more, assume that all bits (aka, the internal buffer) is transfered.
-                                                                                                                                                                                                                *  See if ( EXPECT_false_FROM(_bits>MAX_SHIFT_OF_BITS)) ... in inShiftLeft() and outShiftRight().
-     */
-
-    static constexpr uint16_t MAX_SHIFT_OF_BITS = ( sizeof m_shiftbuffer ) * 8 -1;
-
-        static uint16_t
-    MaxBitsToShiftOutRight(uint64_t _bits_from) // count shift operations needed to remove any bit bit set from _bits_from
-    {
-
-        uint16_t count_shift_1bit_right_operations=0;
-        while ( _bits_from ) {
-            ++count_shift_1bit_right_operations;
-            _bits_from >>=1ull;
-        }
-        return count_shift_1bit_right_operations;
-    }
-
-    BitShifter(uint64_t  const& _shiftbuffer=0ull)
-    : m_shiftbuffer(_shiftbuffer)
-    {
-    }
-        uint64_t
-    shiftbuffer() const
-    {
-        return m_shiftbuffer;
-    }
-        void
-    shiftbuffer(uint64_t const& _shiftbuffer)
-    {
-        m_shiftbuffer= _shiftbuffer;
-    }
-        void
-    update_bitshiftCnt() // set to value that allows to right shift out all bits currently set
-    {
-        m_bitshiftCnt = MaxBitsToShiftOutRight(m_shiftbuffer);
-    }
-        uint16_t
-    bitshiftCnt() const
-    {
-        return m_bitshiftCnt;
-    }
-        void
-    inShiftLeft(uint64_t const& _value, uint16_t const&  _bits)
-    {
-        if ( EXPECT_false_FROM(_bits > MAX_SHIFT_OF_BITS) ) {
-            m_bitshiftCnt= MAX_SHIFT_OF_BITS+ 1;
-            m_shiftbuffer= _value;
-            return;
-        }
-        m_bitshiftCnt+= _bits;
-        ( m_shiftbuffer<<= _bits )|= ( _value & Mask(_bits) );
-    }
-        uint64_t
-    outShiftRight(uint16_t _bits)
-    {
-        if ( EXPECT_false_FROM( _bits > MAX_SHIFT_OF_BITS ) ) {
-            decltype(m_shiftbuffer) out = m_shiftbuffer;
-            m_shiftbuffer= 0;
-            m_bitshiftCnt= 0;
-            return out;
-        }
-        if ( _bits> m_bitshiftCnt ) {
-            _bits= m_bitshiftCnt;
-            m_bitshiftCnt= 0;
-        }
-        else {
-            m_bitshiftCnt-= _bits;
-        }
-
-        decltype(m_shiftbuffer) out= m_shiftbuffer & Mask(_bits);
-        m_shiftbuffer>>= _bits;
-        return out;
-    }
-};
-
 //////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-/*
- * StrongIdentifier, creates a hash based on SHA1 but with extra requirements on the resulting hash.
- * 1. The hash result can be used as a identifier name.
- * 2. The hash uses the full and possible range of characters, 62 in total A-Z,a-z,0-9 and A-Z,a-z for the first characrer.
- *    It is far sorter than a SHA1 hash. Binary 0-9 are encoded as 0-9 digits.
- * 3. The SHA1 delivers 160 bits, plus a crc32 algorithm delivers 32 bits, then these 196 bits are compressed into 32 characters.
- * 4. Use of differentiating counters for specific indexes to harden the identifier uniqueness.
- * 5. No hash can guarantee full 100% uniqueness. But StrongIdentifier has been field tested against the complete filesystem
- *    of the test system to provide unique hashes for every file that has unique content, at least as good or better then SHA1.
- *
- * 6. OMISSION: Currently. It can only be used once, there is no reset or restart build in.
- *    You will need no create/initialize/construct a new object. This is usually no problem,
- *    because it should be declared locally on the stack.
- */
-
-
-
-class SHA1 //StrongIdentifier /* SHA1CrcEnc64Id */  // customized for use in tosics, covering common cases
-: public sha1::SHA1
-{
-    // NOTE: Numbers used are non-magic, they rather are psysical fixed values, do not change/parameterize them.
-
-    using sha1::SHA1::SHA1;
-    using sha1::SHA1::processBytes;
-
-    constexpr static char NUMS_0_65_TO_CHAR[]="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-+?";
-    constexpr static unsigned MODULO_VALUE= 10 + 26 + 26;  // (count 0-9) + (count A-Z) + (count a-z)
-
-    uint32_t m_heur=0;      // sum or might be other heuristics value, by default litle endian crc32
-    char m_outputbuffer[40];// size is 8 byte aligned
-
-  public:
-    //SHA1() {}
-
-  private:
-        void
-    process6uint32wordsTo37Chars(
-                        uint32_t const& _word11, uint32_t const& _word12, uint32_t const& _word13,
-                        uint32_t const& _word21, uint32_t const& _word22, uint32_t const& _word23)
-    {
-        // The first and last 4 characters are self check values so that you can do
-        // fast unequivalence checks aka (following psuedo code):
-        //    if ( a[0] != b[0] ) return false;
-        //    if ( a[33,34,35,36] != a[33,34,35,36] ) return false
-        //    return a[1..32]==b[1..32]
-        // If those characters do not match, then characters 1..33 can be the same,
-        // generated from another origin.
-
-        BitShifter bs;
-        char *pUnc64=m_outputbuffer+3; // only lambda encode6BitsToChar is allowed to alter this value
-        char const* outputbuffer_max_last= m_outputbuffer+ ( sizeof m_outputbuffer )- 1;  // 3 char positions reserved
-        uint64_t is62cnt=0,is63cnt=0, has3bitsCnt=0, otherCnt=0;
-        uint64_t sum=0;
-
-            auto
-        index2pos=[this,pUnc64]() -> uint64_t
-        {
-            uint64_t tpos= pUnc64-m_outputbuffer;
-            while (tpos>=MODULO_VALUE) tpos-= MODULO_VALUE;
-            return tpos;
-        };
-
-            auto
-        encode6BitsToChar=[&]()
-        {
-            // avoid m_outputbuffer overflow, any remaining encodig values are simply cut of and lost, but this is very unlikely to happen
-            if ( EXPECT_false_FROM(pUnc64>= outputbuffer_max_last) ) return;
-
-            uint64_t pre_index = bs.outShiftRight( 6), index;
-            sum+=pre_index;
-// pragma disable -Wimplicit-fallthrough=
-            switch (pre_index) { // to determine index and manage counters
-                case  7: case 11: case 13: case 14: case 19:
-                case 21: case 22: case 25: case 26: case 28:
-                case 35: case 37: case 38: case 41: case 42:
-                case 44: case 49: case 50: case 52: case 56:
-                    // count the values that each have 3 bits set and 3 bits cleard
-                    ++has3bitsCnt;
-                    index = pre_index;
-                    break;
-
-                case MODULO_VALUE:
-                    ++is62cnt;
-                    index = /* 0 + */index2pos();
-                    break;
-
-                case MODULO_VALUE+1:
-                    ++is63cnt;
-                    index = MODULO_VALUE- index2pos();
-                    break;
-
-                default:
-                    ++otherCnt;
-                    index = pre_index;
-            }
-// enable
-            *pUnc64++ = NUMS_0_65_TO_CHAR[ index];
-
-            // ASSERT(index<sizeof NUMS_0_65_TO_CHAR);
-        };
-
-
-        *m_outputbuffer = 'X'; // will be replaced at the end by selection with firstindex
-#if 1 /*test, 1 to check tail termination in debugger, otherwise to be set to: #if 0 .*/
-        memset(m_outputbuffer, 'X', ( sizeof m_outputbuffer ));
-#endif
-        // 3 * 32 bits = 96 bits shiffed in, 6 bits * 16 shifted out
-        sum=0;
-        bs.inShiftLeft( _word11, 32);
-        encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar(); // 2 bits remaining
-        bs.inShiftLeft( _word12, 32);
-        encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar(); // 4 bits remaining
-        bs.inShiftLeft( _word13, 32);
-        encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar(); // 6 bits remaining
-        encode6BitsToChar();  // 0 bits remaining
-
-        // again, so in total it becomes: 2 * 96 is 192 bits in total fit in 2*16 = 32 chrs
-        bs.inShiftLeft( _word21, 32);
-        encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();
-        bs.inShiftLeft( _word22, 32);
-        encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();
-        bs.inShiftLeft( _word23, 32);
-        encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();  encode6BitsToChar();
-        encode6BitsToChar();
-        ASSERT( bs.shiftbuffer()==0 );
-
-        // Now the created profile by the sum of the all the encoded 6bit values (in range of full 0..63) and the
-        // counters when exceeded 62 is added to the begin of the output buffer. This makes the code more distinct
-        // from hash code clashes caused by re-encoding to position depended values. The sum can represented by
-        // 11 bits (34*63=1142, 2^11=2048).
-        uint64_t profile= ( sum<< 3 )+ ( is62cnt<< 2 ) + is63cnt;
-        bs.shiftbuffer( profile );
-        bs.update_bitshiftCnt();
-        sum= 0;
-        encode6BitsToChar();encode6BitsToChar();
-
-        // Determine 1st character, this can only be A..Z,a..z but on 0..9
-        constexpr static unsigned FIRSTCHAR_MODULO_VALUE= MODULO_VALUE- 10;
-        uint64_t firstindex = 10+ ( bs.shiftbuffer()<< 6 )+ ( is63cnt<< 1 )+ is62cnt;
-         //INFO(VARVALS(is62cnt,is63cnt,sum,profile,bs.shiftbuffer(),firstindex));
-         // reduce value till its in range of [10...]MODULO_VALUE
-         while ( firstindex >= MODULO_VALUE ) firstindex -= FIRSTCHAR_MODULO_VALUE;
-         ASSERT( firstindex>= 10 ); ASSERT( firstindex<= MODULO_VALUE );
-
-        ASSERT( pUnc64<= ( m_outputbuffer + ( sizeof m_outputbuffer )- 3 ) );
-        ASSERT( has3bitsCnt < MODULO_VALUE && otherCnt < MODULO_VALUE );
-#if DEBUG
-        uint64_t encodeCnt=has3bitsCnt+is62cnt+is63cnt+otherCnt;
-         ASSERT( encodeCnt==34 ); // must excactly match number of calls to encode6BitsToChar()
-         ASSERT( m_outputbuffer + 3 + encodeCnt == pUnc64 );
-#endif
-        // Store first 3 characters ah hash of hash,
-        // if 1st 3 are same (nearly 200e3 possibilities - but not without collissions),
-        // it is likely that rest is the same. So the first (3 or more) characters could
-        // be used to split hashes in 2 parts (aka, 1st a directory, 2nd filename).
-        m_outputbuffer[0] = NUMS_0_65_TO_CHAR[ firstindex ];
-        m_outputbuffer[1] = NUMS_0_65_TO_CHAR[has3bitsCnt];
-        m_outputbuffer[2] = NUMS_0_65_TO_CHAR[MODULO_VALUE - otherCnt];
-
-        *pUnc64++ = '\0';
-        *pUnc64++ = '\0';
-        *pUnc64++ = '\0';
-
-        ASSERT( 40== ( pUnc64- m_outputbuffer ) ); // should have reached the end of the buffer
-        ASSERT( strlen(this->outputbuffer())==37 ); // should aways have 37 characters in total
-    }
-        void
-    bussybox_crc32_block_endian0(const void* const _data, size_t _len)
-    {
-        // I dont need to invent crc32. I grabbed proven code from the bussybox project.
-        // But only what I need. Thats the little endian table and block algorithm.
-        // Dont try to use range based loop or std::for_each here, its already tried before.
-        // It is inappropiate or causes boilerplate code.
-        for(auto pDataByte= static_cast<uint8_t const*>(_data), end= pDataByte+_len;
-            pDataByte< end; ++pDataByte) {
-            uint8_t lecTableItemIndex(static_cast<uint8_t>(m_heur) ^ *pDataByte);
-            m_heur = LittleEndianCrc32Table[ lecTableItemIndex] ^ ( m_heur>> 8 );
-        }
-    }
-
-  public:
-        void
-    processBytes(const void* const _data, size_t _len)     // WARNING: designed not to overide sha1::SHA1::processBytes
-    {
-        (void) sha1::SHA1::processBytes(_data,_len);
-        bussybox_crc32_block_endian0(_data, _len);
-    }
-        void
-    processString( std::string _s )
-    {
-        this->processBytes( static_cast<void const*>( _s.data()), _s.length());
-    }
-        char const*
-    make_digest_string()
-    {
-        sha1::SHA1::digest32_t digest;//array of int32 decays to pointer, which allows modification in getDigest() call.
-        getDigest(/*output to*/digest);
-        sprintf( m_outputbuffer, "%04x%04x%04x%04x%04x%04x",
-                 digest[0],digest[1],digest[2],digest[3],digest[4],m_heur);
-        return m_outputbuffer;
-    }
-        char const *
-    make_fingerprint()
-    {
-        // When adding _startChr to the output in 'A-Z,a-z then the resulting output can be used as a variable name, not just as filename
-        sha1::SHA1::digest32_t digest;
-        sha1::SHA1::getDigest(/*output to*/digest);
-        process6uint32wordsTo37Chars(digest[0], digest[1], digest[2], digest[3], digest[4], m_heur);
-        return outputbuffer();
-    }
-
-    // Output property, for reuse output when already calculated. make_digest_string() or make_fingerprint() are to be called before.
-    // otherwise the value is undefined.
-        char const *
-    outputbuffer()
-    {
-        return m_outputbuffer;
-    }
-};
 
 //@} NEW DEVELOPMENT
 }// namespace tosics::util
 //@}
-
 
 
 

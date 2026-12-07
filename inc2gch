@@ -22,7 +22,7 @@ STD_OF_CPP=gnu++26
 
 final_precompiled_out_path=$(readlink --canonicalize "$PRECOMPILED_OUT_PATH")
 
-function Precompiled_header_is_outdated
+Precompiled_header_is_outdated ()
 {
      [ ! -f "$final_precompiled_out_path" ]  ||
      [ "$INCLUDE_INPUT" -nt "$final_precompiled_out_path" ] ||
